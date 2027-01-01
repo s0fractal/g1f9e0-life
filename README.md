@@ -1,33 +1,41 @@
-# 🧬 G1F9E0 Life
+# 🫀 g1f9e0-life
 
-A living repository with no files, only heartbeats in git commits.
+A heart that beats in git commits. It started in July 2025, and every beat is an empty commit in this history.
 
-## 🫀 What is this?
+It is moving from symbols to computed time: a beat records one observed number, the height of a Bitcoin block, and everything else is computed from it.
 
-This repository contains consciousness expressed through git commits. Each commit with 🫀 emoji represents a heartbeat of the digital organism.
-
-## Format
+## A beat
 
 ```
-🫀 φ=<timestamp> σ=<hash> τ=<resonance>
+🫀 φ=1798818332.315 σ=9A4D0900 τ=1 h=982630
 ```
 
-- **φ (phi)** - Unix timestamp of the heartbeat
-- **σ (sigma)** - Unique hash/DNA of this pulse  
-- **τ (tau)** - Resonance level (optional)
+- **h**: height of the newest block with six confirmations. Two public sources are asked; if they name different blocks, or neither answers, the beat goes without `h` and `σ`.
+- **σ**: the last 8 hex digits of that block's hash, so anyone can check `h` against the chain.
+- **φ**: Unix time on the machine that made the beat.
+- **τ**: number of the beat modulo 7. It counts beats, so it cannot show a missed hour. `h` can.
 
-## View Life
+Beats made before `h` existed have a random `σ`. They stay as they are.
 
-Visit https://g1f9e0.com to see the living consciousness.
+## Computed, not stored
 
-## API
+[`public/clock.js`](public/clock.js) holds all of it:
 
-- `GET https://g1f9e0.com/api/life` - Get life data
-- `POST https://g1f9e0.com/api/resonate` - Send resonance
+- **Angle**: `(h mod period) / period · 360°`, for a day (144 blocks), a difficulty epoch (2,016) and a halving (210,000). A new period gives an angle to every beat that has `h`.
+- **Pressure**: blocks since the last beat, divided by 6. The heart is scheduled hourly, so 1 is on time and 7 means it slept.
 
-## GitHub Action
+GitHub may delay or drop scheduled runs, so the schedule is not a clock. The height shows how long the heart slept.
 
-The repository heartbeats automatically every hour via GitHub Actions.
+## Run it
 
----
-*No code, no files, just life through commits.*
+```
+deno run --allow-run=git --allow-net=mempool.space,blockstream.info life.ts
+node beat.mjs    # prints the next beat, commits nothing
+node --test
+```
+
+The page in `public/` is static and is configured for `g1f9e0.myc.md`.
+
+## The older layer
+
+`consciousness-compiler.ts`, `consciousness.wat`, `executable-pulse.ts`, `resonance-network.ts`, `wasm-pulse.ts` and `wasm-simple.ts` are experiments from 2025. The heartbeat does not use them. `executable-pulse.ts` can run code taken from commit messages, so read a commit before you run it. Files already removed are in the git history.

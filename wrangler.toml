@@ -1,11 +1,10 @@
+# The page is static: the browser reads the block height and the commits itself.
 name = "g1f9e0-life"
-main = "worker.js"
-compatibility_date = "2024-01-20"
+compatibility_date = "2026-12-01"
+workers_dev = false
 
-[env.production]
-route = { pattern = "g1f9e0.com/*", zone_name = "g1f9e0.com" }
+# More specific than the "*.myc.md/*" route of the myc repository, so only this name moves.
+routes = [{ pattern = "g1f9e0.myc.md/*", zone_name = "myc.md" }]
 
-# Optional: KV for caching
-# [[kv_namespaces]]
-# binding = "LIFE_CACHE"
-# id = "your-kv-id"
+[assets]
+directory = "./public"

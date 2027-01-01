@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>g1f9e0: серце, що рахує блоки</title>
+<meta name="description" content="Серце в комітах git. Час бере з висоти блоку Bitcoin, а кути обчислює.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫀</text></svg>">
+<style>
+  :root { color-scheme: light dark; --bg: #f7f4ec; --ink: #22261f; --soft: #666b5f; --line: #d9d4c5; --hand: #a8431f; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161814; --ink: #e9e6db; --soft: #9ba092; --line: #363a31; --hand: #e98a5f; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 system-ui, sans-serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  h2 { font-size: 1.05rem; margin: 2.75rem 0 .75rem; }
+  p { margin: .5rem 0; }
+  .soft { color: var(--soft); }
+  #height { font-size: clamp(2.6rem, 12vw, 4.5rem); line-height: 1.1; font-variant-numeric: tabular-nums; margin: 1.75rem 0 0; }
+  .dials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 2rem; }
+  .dials figure { margin: 0; text-align: center; }
+  .dials svg { width: 100%; max-width: 9rem; }
+  .dials circle { fill: none; stroke: var(--line); stroke-width: 2; }
+  .dials line { stroke: var(--hand); stroke-width: 3; stroke-linecap: round; }
+  .dials b { display: block; font-variant-numeric: tabular-nums; }
+  figcaption { font-size: .9rem; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: .4rem .75rem .4rem 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--soft); font-weight: 500; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🫀 g1f9e0</h1>
+  <p class="soft">Серце в комітах git. Записує одне число, висоту блоку Bitcoin. Решта обчислюється.</p>
+
+  <p id="height">…</p>
+  <p class="soft" id="height-note">Запитую висоту блоку</p>
+
+  <div class="dials" id="dials"></div>
+
+  <h2>Тиск часу</h2>
+  <p id="pressure">…</p>
+
+  <h2>Останні удари</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Коли</th><th>Висота</th><th>Кут доби</th><th>Пауза</th></tr></thead>
+    <tbody id="beats"></tbody>
+  </table></div>
+  <p class="soft" id="beats-note"></p>
+  <p class="soft">Удари до 2027 року висоти не мають, тому в них видно лише години.
+    <a href="https://github.com/s0fractal/g1f9e0-life">Код і вся історія</a></p>
+</main>
+
+<script type="module">
+import { angle, PERIODS, parseBeat, pressure, settledBlock } from "./clock.js";
+
+const REPO = "https://api.github.com/repos/s0fractal/g1f9e0-life/commits?per_page=30";
+const NAMES = { day: "доба", epoch: "епоха", halving: "халвінг" };
+const $ = (id) => document.getElementById(id);
+const number = (n, digits = 0) =>
+  n.toLocaleString("uk", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+function drawDials(height) {
+  $("dials").innerHTML = Object.entries(PERIODS).map(([name, period]) => {
+    const a = height === null ? null : angle(height, period);
+    return `<figure><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/>
+      ${a === null ? "" : `<line x1="50" y1="50" x2="50" y2="12" transform="rotate(${a} 50 50)"/>`}</svg>
+      <figcaption><b>${a === null ? "…" : number(a, 1) + "°"}</b>${NAMES[name] ?? name}
+      <span class="soft">${number(period)} блоків</span></figcaption></figure>`;
+  }).join("");
+}
+
+async function readBeats() {
+  const response = await fetch(REPO);
+  if (!response.ok) throw new Error(`GitHub: ${response.status}`);
+  return (await response.json()).map((c) => parseBeat(c.commit.message)).filter(Boolean);
+}
+
+function drawBeats(beats) {
+  $("beats").replaceChildren(...beats.slice(0, -1).slice(0, 12).map((beat, i) => {
+    const before = beats[i + 1];
+    const both = beat.h !== null && before.h !== null;
+    const row = document.createElement("tr");
+    for (const text of [
+      new Date(beat.phi * 1000).toLocaleString("uk", { dateStyle: "short", timeStyle: "short" }),
+      beat.h === null ? "–" : number(beat.h),
+      beat.h === null ? "–" : number(angle(beat.h, PERIODS.day), 1) + "°",
+      both ? `${number(beat.h - before.h)} бл.` : `${number((beat.phi - before.phi) / 3600, 1)} год`,
+    ]) row.insertCell().textContent = text;
+    return row;
+  }));
+}
+
+function drawPressure(last, block) {
+  const hours = (Date.now() / 1000 - last.phi) / 3600;
+  $("pressure").textContent = last.h !== null && block
+    ? `${number(pressure(last.h, block.height), 1)}. Від останнього удару минуло блоків: ${number(block.height - last.h)}. За розкладом удар щогодини, це приблизно 6 блоків і тиск 1.`
+    : `Останній удар був ${number(hours, 1)} год тому. За розкладом він щогодини.`;
+}
+
+async function refresh() {
+  const [block, beats] = await Promise.all([
+    settledBlock().catch(() => null),
+    readBeats().catch(() => null),
+  ]);
+  $("height").textContent = block ? number(block.height) : "–";
+  $("height-note").textContent = block
+    ? `Найновіший блок із 6 підтвердженнями. Джерел, що його назвали: ${block.sources}.`
+    : "Джерела не відповіли або не погодились, тому кутів зараз немає.";
+  drawDials(block ? block.height : null);
+  $("beats-note").textContent = beats ? "" : "GitHub зараз не віддав історію. Спробуй за кілька хвилин.";
+  if (beats?.length) {
+    drawBeats(beats);
+    drawPressure(beats[0], block);
+  } else {
+    $("pressure").textContent = "Невідомий, бо історію ударів не прочитано.";
+  }
+}
+
+drawDials(null);
+refresh();
+setInterval(refresh, 10 * 60 * 1000); // About one block
+</script>
+</body>
+</html>
