@@ -32,7 +32,7 @@ ${body}`,
       headers: {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
-        "referrer-policy": "no-referrer",
+        "referrer-policy": "strict-origin",
         "content-security-policy":
           "default-src 'none'; style-src 'unsafe-inline'; form-action https://github.com; frame-ancestors 'none'; base-uri 'none'",
       },
@@ -46,7 +46,7 @@ export default {
     if (request.method !== "GET") return new Response(null, { status: 405 });
     switch (url.pathname) {
       case "/bell": {
-        const value = JSON.stringify(manifest(url.origin)).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+        const value = JSON.stringify(manifest(`https://${url.host}`)).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
         return page(`<h1>🔔 Дзвінок для серця</h1>
 <p>Кнопка відкриє GitHub із заповненою формою. Застосунок зможе лише керувати запусками Actions, і лише в репі, яку ти обереш.</p>
 <form action="https://github.com/settings/apps/new" method="post"><input type="hidden" name="manifest" value="${value}"><button>Створити застосунок</button></form>
@@ -57,7 +57,7 @@ export default {
           const slug = await bell(env).claim(url.searchParams.get("code"));
           return new Response(null, {
             status: 302,
-            headers: { location: installUrl(slug), "referrer-policy": "no-referrer", "cache-control": "no-store" },
+            headers: { location: installUrl(slug), "referrer-policy": "strict-origin", "cache-control": "no-store" },
           });
         } catch (error) {
           console.error("claim failed:", error.message);
