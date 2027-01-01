@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { angle, angles, formatBeat, parseBeat, pressure, settledBlock } from "./public/clock.js";
+import { angle, angles, formatBeat, isNewMoment, parseBeat, pressure, settledBlock, wokenBy } from "./public/clock.js";
 
 const HASH = "0000000000000000" + "ab".repeat(20) + "deadbeef";
 const OTHER = "0000000000000000" + "cd".repeat(20) + "deadbeef";
@@ -32,9 +32,9 @@ test("pressure is 1 when a beat is on time", () => {
 });
 
 test("a beat survives writing and reading", () => {
-  const text = formatBeat({ phi: "1798794900.382", tau: 1, block: { height: 982630, hash: HASH } });
-  assert.equal(text, "🫀 φ=1798794900.382 σ=DEADBEEF τ=1 h=982630");
-  assert.deepEqual(parseBeat(text), { phi: 1798794900.382, sigma: "DEADBEEF", tau: 1, h: 982630 });
+  const text = formatBeat({ phi: "1798794900.382", tau: 1, block: { height: 982630, hash: HASH }, by: "cron" });
+  assert.equal(text, "🫀 φ=1798794900.382 σ=DEADBEEF τ=1 h=982630 by=cron");
+  assert.deepEqual(parseBeat(text), { phi: 1798794900.382, sigma: "DEADBEEF", tau: 1, h: 982630, by: "cron" });
 });
 
 test("old beats and beats without a block are read, and neither gets a height", () => {
@@ -62,4 +62,18 @@ test("one source is enough, silence or disagreement is not", async () => {
   assert.equal(await settledBlock(split.fetcher, ["a", "b"]), null);
   const junk = fake({ a: { tip: "<html>", hash: HASH } });
   assert.equal(await settledBlock(junk.fetcher, ["a"]), null);
+});
+
+test("who woke the heart comes from the run", () => {
+  assert.equal(wokenBy("schedule", "s0fractal"), "cron");
+  assert.equal(wokenBy("workflow_dispatch", "g1f9e0-bell[bot]"), "worker");
+  assert.equal(wokenBy("workflow_dispatch", "s0fractal"), "hand");
+});
+
+test("one height gives one beat", () => {
+  assert.equal(isNewMoment(null, { height: 10 }), true);
+  assert.equal(isNewMoment(10, { height: 11 }), true);
+  assert.equal(isNewMoment(10, { height: 10 }), false);
+  assert.equal(isNewMoment(10, { height: 9 }), false);
+  assert.equal(isNewMoment(10, null), true);
 });

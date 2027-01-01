@@ -9,6 +9,7 @@ export interface Beat {
   sigma: string | null; // End of the block hash; random before h existed
   tau: number | null; // Beat counter modulo 7
   h: number | null; // Block height; absent in beats from before 2027
+  by: string | null; // Who woke it: worker, cron or hand
   commit: string;
 }
 
@@ -36,7 +37,7 @@ if (import.meta.main) {
       const gap = before.h !== null && beat.h !== null
         ? `${beat.h - before.h} blocks`
         : `${((beat.phi - before.phi) / 3600).toFixed(1)} h`;
-      console.log(`  ${beat.commit}  ${time}  h=${beat.h ?? "-"}  after ${gap}`);
+      console.log(`  ${beat.commit}  ${time}  h=${beat.h ?? "-"}  after ${gap}${beat.by ? `  by ${beat.by}` : ""}`);
     }
     const now = await settledBlock();
     const last = beats.at(-1);

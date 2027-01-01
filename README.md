@@ -7,13 +7,16 @@ It is moving from symbols to computed time: a beat records one observed number, 
 ## A beat
 
 ```
-🫀 φ=1798818332.315 σ=9A4D0900 τ=1 h=982630
+🫀 φ=1798818332.315 σ=9A4D0900 τ=1 h=982630 by=worker
 ```
 
 - **h**: height of the newest block with six confirmations. Two public sources are asked; if they name different blocks, or neither answers, the beat goes without `h` and `σ`.
 - **σ**: the last 8 hex digits of that block's hash, so anyone can check `h` against the chain.
 - **φ**: Unix time on the machine that made the beat.
 - **τ**: number of the beat modulo 7. It counts beats, so it cannot show a missed hour. `h` can.
+- **by**: who woke the heart, taken from the GitHub run: `worker`, `cron` or `hand`.
+
+One height gives at most one beat: a second wake-up at the same height does nothing.
 
 Beats made before `h` existed have a random `σ`. They stay as they are.
 
@@ -26,6 +29,12 @@ Beats made before `h` existed have a random `σ`. They stay as they are.
 
 GitHub may delay or drop scheduled runs, so the schedule is not a clock. The height shows how long the heart slept.
 
+## Who wakes it
+
+Two callers, both at minute 17 of every hour: a Cloudflare Worker (`worker/`) and, as a spare, GitHub's own schedule. Either one only says "look"; the workflow reads the height itself.
+
+The Worker starts the workflow as a GitHub App that is installed on this repository alone and may only manage Actions runs. Its key was handed by GitHub straight to the Worker's storage and is not in this repository. To replace the app, open `https://g1f9e0.myc.md/bell`; only an app owned by s0fractal is accepted.
+
 ## Run it
 
 ```
@@ -34,7 +43,7 @@ node beat.mjs    # prints the next beat, commits nothing
 node --test
 ```
 
-The page in `public/` is static and is configured for `g1f9e0.myc.md`.
+The page in `public/` is static and lives at https://g1f9e0.myc.md.
 
 ## The older layer
 

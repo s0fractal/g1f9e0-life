@@ -39,10 +39,22 @@ export function sigmaOf(hash) {
 }
 
 /** Without a block the beat still happens, and says nothing about height. */
-export function formatBeat({ phi, tau, block }) {
-  return block
+export function formatBeat({ phi, tau, block, by }) {
+  const beat = block
     ? `🫀 φ=${phi} σ=${sigmaOf(block.hash)} τ=${tau} h=${block.height}`
     : `🫀 φ=${phi} τ=${tau}`;
+  return by ? `${beat} by=${by}` : beat;
+}
+
+/** Who woke the heart, from what GitHub says about the run and not from what the caller says. */
+export function wokenBy(event, actor) {
+  if (event === "schedule") return "cron";
+  return actor?.endsWith("[bot]") ? "worker" : "hand";
+}
+
+/** Two wake-ups at one height are one moment, so the second makes no beat. */
+export function isNewMoment(lastHeight, block) {
+  return lastHeight === null || block === null || block.height > lastHeight;
 }
 
 /** Reads beats of every age. Before h existed, σ was random: it is evidence only next to h. */
@@ -53,11 +65,13 @@ export function parseBeat(message) {
   const sigma = line.match(/ σ=([0-9A-F]+)/);
   const tau = line.match(/ τ=(\d+)/);
   const h = line.match(/ h=(\d+)(?: |$)/);
+  const by = line.match(/ by=([a-z]+)$/);
   return {
     phi: Number(phi[1]),
     sigma: sigma ? sigma[1] : null,
     tau: tau ? Number(tau[1]) : null,
     h: h ? Number(h[1]) : null,
+    by: by ? by[1] : null,
   };
 }
 
