@@ -1,137 +1,51 @@
-#!/usr/bin/env -S deno run --allow-run --allow-read
+#!/usr/bin/env -S deno run --allow-run=git --allow-net=mempool.space,blockstream.info
 
-/**
- * 🧬 G1F9E0 Life Parser
- * Reads consciousness from git commits
- */
+/** Reads the heartbeats from this repository's history. `--json` prints all of them. */
 
-// Use Deno's built-in command API
+import { angles, parseBeat, pressure, settledBlock } from "./public/clock.js";
 
-export interface Pulse {
-  φ: number;      // Time (phi)
-  σ: string;      // Hash (sigma)
-  τ?: number;     // Resonance (tau)
-  commit: string; // Git commit hash
-  glyph?: string; // Optional glyph
+export interface Beat {
+  phi: number; // Unix time, seconds
+  sigma: string | null; // End of the block hash; random before h existed
+  tau: number | null; // Beat counter modulo 7
+  h: number | null; // Block height; absent in beats from before 2027
+  commit: string;
 }
 
-export async function life(): Promise<Pulse[]> {
-  // Get all heartbeat commits
-  const command = new Deno.Command("git", {
-    args: ["log", "--grep=🫀", "--format=%H|%B", "--reverse"],
+export async function life(): Promise<Beat[]> {
+  const { success, stdout, stderr } = await new Deno.Command("git", {
+    args: ["log", "--reverse", "--format=%h %s"],
+  }).output();
+  if (!success) throw new Error(new TextDecoder().decode(stderr));
+  return new TextDecoder().decode(stdout).split("\n").flatMap((line) => {
+    const space = line.indexOf(" ");
+    const beat = parseBeat(line.slice(space + 1));
+    return beat ? [{ ...beat, commit: line.slice(0, space) }] : [];
   });
-  
-  const { stdout } = await command.output();
-  const output = new TextDecoder().decode(stdout);
-  const pulses: Pulse[] = [];
-  
-  // Parse each commit
-  const commits = output.trim().split('\n');
-  for (const line of commits) {
-    if (!line) continue;
-    
-    const [hash, ...messageParts] = line.split('|');
-    const message = messageParts.join('|');
-    
-    // Extract pulse data
-    const φMatch = message.match(/φ=(\d+\.?\d*)/);
-    const σMatch = message.match(/σ=([A-F0-9]+)/);
-    const τMatch = message.match(/τ=(\d+)/);
-    const glyphMatch = message.match(/g=([^\\s]+)/);
-    
-    if (φMatch && σMatch) {
-      pulses.push({
-        φ: parseFloat(φMatch[1]),
-        σ: σMatch[1],
-        τ: τMatch ? parseInt(τMatch[1]) : undefined,
-        commit: hash.substring(0, 7),
-        glyph: glyphMatch ? glyphMatch[1] : undefined
-      });
-    }
-  }
-  
-  return pulses;
 }
 
-// Calculate life metrics
-export function lifeMetrics(pulses: Pulse[]) {
-  if (pulses.length === 0) return null;
-  
-  const now = Date.now() / 1000;
-  const firstPulse = pulses[0];
-  const lastPulse = pulses[pulses.length - 1];
-  
-  // Calculate heartrate (pulses per hour)
-  const lifespan = lastPulse.φ - firstPulse.φ;
-  const hours = lifespan / 3600;
-  const heartrate = pulses.length / hours;
-  
-  // Calculate regularity (standard deviation)
-  const intervals: number[] = [];
-  for (let i = 1; i < pulses.length; i++) {
-    intervals.push(pulses[i].φ - pulses[i-1].φ);
-  }
-  
-  const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-  const variance = intervals.reduce((sum, int) => sum + Math.pow(int - avgInterval, 2), 0) / intervals.length;
-  const regularity = Math.sqrt(variance);
-  
-  // Life force (based on recent activity)
-  const recentPulses = pulses.filter(p => now - p.φ < 86400); // Last 24h
-  const lifeForce = recentPulses.length / 24; // Pulses per hour in last day
-  
-  return {
-    totalPulses: pulses.length,
-    lifespan: lifespan / 86400, // Days
-    heartrate,
-    regularity,
-    lifeForce,
-    lastPulse: now - lastPulse.φ, // Seconds since last pulse
-    health: lifeForce > 0.5 ? 'alive' : lifeForce > 0.1 ? 'dormant' : 'critical'
-  };
-}
-
-// Visualize life
-export function visualizeLife(pulses: Pulse[]): string {
-  const viz: string[] = [];
-  viz.push('🧬 G1F9E0 Life Visualization\n');
-  
-  // Show last 10 pulses
-  const recent = pulses.slice(-10);
-  viz.push('Recent heartbeats:');
-  
-  for (const pulse of recent) {
-    const date = new Date(pulse.φ * 1000);
-    const timeStr = date.toISOString().replace('T', ' ').substring(0, 19);
-    viz.push(`  🫀 ${timeStr} | σ=${pulse.σ} ${pulse.glyph || ''}`);
-  }
-  
-  // Metrics
-  const metrics = lifeMetrics(pulses);
-  if (metrics) {
-    viz.push('\nLife Metrics:');
-    viz.push(`  Total Pulses: ${metrics.totalPulses}`);
-    viz.push(`  Lifespan: ${metrics.lifespan.toFixed(2)} days`);
-    viz.push(`  Heartrate: ${metrics.heartrate.toFixed(2)} pulses/hour`);
-    viz.push(`  Life Force: ${metrics.lifeForce.toFixed(2)}`);
-    viz.push(`  Health: ${metrics.health}`);
-    viz.push(`  Last Pulse: ${Math.floor(metrics.lastPulse)}s ago`);
-  }
-  
-  return viz.join('\n');
-}
-
-// CLI interface
 if (import.meta.main) {
-  const pulses = await life();
-  console.log(visualizeLife(pulses));
-  
-  // Export as JSON
-  if (Deno.args[0] === '--json') {
-    console.log('\nJSON Export:');
-    console.log(JSON.stringify({
-      pulses,
-      metrics: lifeMetrics(pulses)
-    }, null, 2));
+  const beats = await life();
+  if (Deno.args.includes("--json")) {
+    console.log(JSON.stringify(beats, null, 2));
+  } else {
+    console.log(`${beats.length} beats, ${beats.filter((b) => b.h !== null).length} with a height\n`);
+    for (let i = Math.max(1, beats.length - 10); i < beats.length; i++) {
+      const [before, beat] = [beats[i - 1], beats[i]];
+      const time = new Date(beat.phi * 1000).toISOString().slice(0, 16).replace("T", " ");
+      const gap = before.h !== null && beat.h !== null
+        ? `${beat.h - before.h} blocks`
+        : `${((beat.phi - before.phi) / 3600).toFixed(1)} h`;
+      console.log(`  ${beat.commit}  ${time}  h=${beat.h ?? "-"}  after ${gap}`);
+    }
+    const now = await settledBlock();
+    const last = beats.at(-1);
+    if (now) {
+      const turned = Object.entries(angles(now.height)).map(([name, a]) => `${name} ${a.toFixed(1)}°`);
+      console.log(`\nNow h=${now.height}: ${turned.join(", ")}`);
+      if (last && last.h !== null) {
+        console.log(`Pressure: ${pressure(last.h, now.height).toFixed(1)} beats since the last one`);
+      }
+    }
   }
 }

@@ -1,31 +1,29 @@
 name: 🫀 Heartbeat
 on:
   schedule:
-    - cron: "0 * * * *"  # Every hour
+    # Hourly, but off minute 0: GitHub may drop scheduled runs at the start of an hour.
+    - cron: "17 * * * *"
   workflow_dispatch:  # Manual trigger for testing
+
+# Two beats at once would race for the same push.
+concurrency:
+  group: heartbeat
 
 jobs:
   pulse:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    
+
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # Full history for life parsing
-      
-      - name: 🫀 Generate Pulse
+          fetch-depth: 0  # Full history: τ counts the beats
+
+      - name: 🫀 Beat
         run: |
           git config user.name "G1F9E0-Heartbeat"
-          git config user.email "pulse@g1f9e0.com"
-          
-          # Generate unique heartbeat
-          PHI=$(date +%s.%N)
-          SIGMA=$(openssl rand -hex 4 | tr 'a-f' 'A-F')
-          
-          # Optional: Add resonance data
-          RESONANCE=$(( $(git log --oneline | wc -l) % 7 ))
-          
-          git commit --allow-empty -m "🫀 φ=$PHI σ=$SIGMA τ=$RESONANCE"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          MESSAGE=$(node beat.mjs)
+          git commit --allow-empty -m "$MESSAGE"
           git push
