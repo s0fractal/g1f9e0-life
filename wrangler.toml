@@ -1,5 +1,6 @@
-# The page is static: the browser reads the block height and the commits itself.
+# The page in public/ is static. The Worker answers only under /bell and rings the heart hourly.
 name = "g1f9e0-life"
+main = "worker/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
 
@@ -8,3 +9,18 @@ routes = [{ pattern = "g1f9e0.myc.md/*", zone_name = "myc.md" }]
 
 [assets]
 directory = "./public"
+
+# The same minute as the cron in heartbeat.yml, so the two can be compared.
+[triggers]
+crons = ["17 * * * *"]
+
+[[durable_objects.bindings]]
+name = "BELL"
+class_name = "Bell"
+
+[[migrations]]
+tag = "bell-1"
+new_sqlite_classes = ["Bell"]
+
+[observability]
+enabled = true

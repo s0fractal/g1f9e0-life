@@ -3,9 +3,9 @@ on:
   schedule:
     # Hourly, but off minute 0: GitHub may drop scheduled runs at the start of an hour.
     - cron: "17 * * * *"
-  workflow_dispatch:  # Manual trigger for testing
+  workflow_dispatch:  # The Worker rings here every hour; a person can too
 
-# Two beats at once would race for the same push.
+# One at a time: the second wake-up must see the first one's beat.
 concurrency:
   group: heartbeat
 
@@ -18,6 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.ref_name }}  # The branch as it is now, not as it was when the run was queued
           fetch-depth: 0  # Full history: τ counts the beats
 
       - name: 🫀 Beat
@@ -25,5 +26,6 @@ jobs:
           git config user.name "G1F9E0-Heartbeat"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           MESSAGE=$(node beat.mjs)
+          [ -n "$MESSAGE" ] || exit 0  # This height already has a beat
           git commit --allow-empty -m "$MESSAGE"
           git push
