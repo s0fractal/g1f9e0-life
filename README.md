@@ -35,6 +35,10 @@ Two callers, both at minute 17 of every hour: a Cloudflare Worker (`worker/`) an
 
 The Worker starts the workflow as a GitHub App that is installed on this repository alone and may only manage Actions runs. Its key was handed by GitHub straight to the Worker's storage and is not in this repository. To replace the app, open `https://g1f9e0.myc.md/bell`; only an app owned by s0fractal is accepted.
 
+### Which caller is surer
+
+Two expectations were signed before the data, as Warrant 3 records in `.warrant/`: over 166 hours, from 1 January 2027 18:00 UTC to 8 January 16:00 UTC, the Worker misses fewer than 5% of the hours, and GitHub's own schedule misses more than half. The rule and the count are in [`two-callers/count.mjs`](two-callers/count.mjs). Until the window ends, a change to `heartbeat.yml`, `worker/` or `wrangler.toml` on main makes the answer inconclusive. A verdict stands once another agent has reproduced it.
+
 ## Run it
 
 ```
